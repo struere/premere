@@ -28,6 +28,32 @@ local Premere = Loader.new({
 -- Keybind Capture
 -- ============================================================================
 
+-- A restarted capture owns only input delivered to its new connection.
+do
+	local input = MockInput.new()
+	local capture: any
+	local first = true
+	local result: any = nil
+	capture = Premere.newCapture({
+		Input = input,
+		filter = function()
+			if first then
+				first = false
+				capture:Cancel()
+				capture:Start()
+			end
+			return true
+		end,
+		onCapture = function(key) result = key end,
+	})
+	capture:Start()
+	input:PressKey(Enum.KeyCode.K)
+	assert(result == nil and capture:IsCapturing())
+	input:PressKey(Enum.KeyCode.L)
+	assert(result == Enum.KeyCode.L and not capture:IsCapturing())
+	capture:Destroy()
+end
+
 -- 1. Single-shot key capture, lazy connect/disconnect, re-arming
 do
 	local input = MockInput.new()

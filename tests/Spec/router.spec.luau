@@ -323,4 +323,26 @@ do
 	assert(not ok, "Bind on destroyed Router must error")
 end
 
+do
+	local router = Premere.newRouter({ Input = MockInput.new() })
+	local winner = ""
+	router:Bind("K", function() winner = "fallback" end)
+	for _, mode in { "disable", "pop" } do
+		router:PushContext("menu")
+		local binding: any
+		binding = router:Bind("K", function() winner = "stale" end, {
+			context = "menu",
+			enabled = function()
+				if mode == "disable" then binding:SetEnabled(false) else router:PopContext() end
+				return true
+			end,
+		})
+		winner = ""
+		assert(router:Dispatch(Enum.KeyCode.K) and winner == "fallback", mode)
+		binding:Destroy()
+		router:PopContext()
+	end
+	router:Destroy()
+end
+
 print("router spec passed")

@@ -686,7 +686,7 @@ local function dispatchRouter(
 						-- It may have added or destroyed others ahead of this one.
 						i = table.find(bucket, b) or i
 					end
-					if allowed then
+					if allowed and b._enabled and (ctx == nil or (contextCounts[ctx] or 0) > 0) then
 						safeCall("binding callback", b._callback)
 						return true
 					end
@@ -967,8 +967,10 @@ function CaptureMT:Start()
 		error("Premere: Input adapter is missing InputBegan signal", 2)
 	end
 	self._capturing = true
+	self._generation += 1
+	local generation = self._generation
 	self._conn = signal:Connect(function(inputObj: any, gameProcessed: boolean)
-		if not self._capturing or self._destroyed or inputObj == nil then
+		if generation ~= self._generation or not self._capturing or self._destroyed or inputObj == nil then
 			return
 		end
 
@@ -1002,7 +1004,7 @@ function CaptureMT:Start()
 		local filter = self._filter
 		if filter ~= nil then
 			local ok, accepted = safeCall("capture filter", filter, captured, inputObj)
-			if not self._capturing or self._destroyed then
+			if generation ~= self._generation or not self._capturing or self._destroyed then
 				return
 			end
 			if not ok or not accepted then
@@ -1066,6 +1068,7 @@ function Premere.newCapture(options: CaptureOptions): Capture
 		_allowProcessed = if options.allowProcessed then true else false,
 		_filter = options.filter,
 		_capturing = false,
+		_generation = 0,
 		_destroyed = false,
 		_conn = nil,
 	}, CaptureMT)
