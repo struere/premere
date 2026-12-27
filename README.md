@@ -9,7 +9,7 @@ Part of [Struere](https://github.com/struere), built to pair cleanly with
 [Nuntiare](https://github.com/struere/nuntiare), and
 [Indicare](https://github.com/struere/indicare). Zero dependencies.
 
-[Documentation & live demo](https://struere.github.io/premere/)
+Release: [v0.1.0](https://github.com/struere/premere/releases/tag/v0.1.0) · [Documentation & live demo](https://struere.github.io/premere/)
 
 ## Quick start
 
@@ -83,6 +83,10 @@ capture:Start()
 ### Unified mouse & touch drag recognizer
 
 ```lua
+local function follow(state)
+	ghost.Position = UDim2.fromOffset(state.position.X / state.scale, state.position.Y / state.scale)
+end
+
 local drag = Premere.newDrag({
 	mouseSlop = 5,
 	touchSlop = 10,
@@ -92,11 +96,9 @@ local drag = Premere.newDrag({
 	end,
 	onStart = function(state)
 		ghost.Visible = true
-		ghost.Position = UDim2.fromOffset(state.position.X, state.position.Y)
+		follow(state)
 	end,
-	onMove = function(state)
-		ghost.Position += UDim2.fromOffset(state.delta.X, state.delta.Y)
-	end,
+	onMove = follow,
 	onEnd = function(state)
 		ghost.Visible = false
 		dropPayload(state.payload, state.position)
@@ -151,7 +153,8 @@ end)
 
 ## Install
 
-Build from source with the tools pinned in `rokit.toml`:
+Download `Premere.rbxm` from [the latest release](https://github.com/struere/premere/releases/latest),
+or build it yourself with the tools pinned in `rokit.toml`:
 
 ```sh
 rokit install

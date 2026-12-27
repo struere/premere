@@ -116,6 +116,8 @@ Creates a router bound to `options.Input` or `UserInputService` by default. Does
 
 Single-shot listener that captures the next keyboard key (or mouse button when `allowMouse = true`).
 
+A capture does not hide the key from routers, so a shortcut already bound to it still runs. Turn those bindings off with `:SetEnabled(false)` or a context while the player is choosing a key.
+
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `onCapture` | *(required)* | `(key: Enum.KeyCode \| Enum.UserInputType) -> ()` called once on capture (error-isolated). |
@@ -161,7 +163,7 @@ Unified drag recognizer for `MouseButton1` and `Touch`. Connects input listeners
 | `payload` | `T` | The payload passed to `:Press(input, payload)`. |
 | `startPosition` | `Vector2` | Initial pointer position in screen pixels. |
 | `position` | `Vector2` | Current pointer position in screen pixels. |
-| `delta` | `Vector2` | Incremental movement since previous callback, divided by `scale`. |
+| `delta` | `Vector2` | Incremental movement since previous callback, divided by `scale`. Often a fraction of a pixel: `UDim2` offsets are whole pixels, so position objects from `position` or `totalDelta` instead of adding `delta` to an offset. |
 | `totalDelta` | `Vector2` | Total movement since `startPosition`, divided by `scale`. |
 | `scale` | `number` | Active scale value sampled for this event. |
 
