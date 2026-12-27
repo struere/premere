@@ -1,0 +1,282 @@
+--!strict
+-- Priority action router specs: LIFO, priority, context stack, TextBox &
+-- gameProcessed gating, lazy InputBegan connect/disconnect, error isolation,
+-- and clean teardown.
+local roblox = require("@lune/roblox")
+local task = require("@lune/task")
+
+local Gate = require("../Harness/Gate")
+local Loader = require("../Harness/Loader")
+local MockInput = require("../Harness/MockInput")
+
+local Enum = roblox.Enum
+
+local warnings: { string } = {}
+local Premere = Loader.new({
+	task = task,
+	warn = function(...: any)
+		local parts = {}
+		for i = 1, select("#", ...) do
+			parts[i] = tostring(select(i, ...))
+		end
+		table.insert(warnings, table.concat(parts, " "))
+	end,
+}):require("src/init.luau")
+
+-- 1. Lazy InputBegan connect / auto-disconnect lifecycle
+do
+	local input = MockInput.new()
+	local router = Premere.newRouter({ Input = input })
+
+	assert(input.InputBegan:Count() == 0, "must not connect before first Bind")
+	assert(input.InputBegan.TotalConnects == 0, "zero connects initially")
+	assert(router:BindingCount() == 0, "binding count 0")
+
+	local fired = 0
+	local b1 = router:Bind("Ctrl+S", function()
+		fired += 1
+	end)
+	assert(input.InputBegan:Count() == 1, "connects lazily on first Bind")
+	assert(input.InputBegan.TotalConnects == 1, "one connect")
+	assert(router:BindingCount() == 1, "binding count 1")
+
+	local b2 = router:Bind("Ctrl+Z", function() end)
+	assert(input.InputBegan:Count() == 1, "reuses single InputBegan connection")
+	assert(input.InputBegan.TotalConnects == 1, "still one connect")
+	assert(router:BindingCount() == 2, "binding count 2")
+
+	input:SetKeyDown(Enum.KeyCode.LeftControl, true)
+	input:PressKey(Enum.KeyCode.S)
+	assert(fired == 1, "Ctrl+S fired")
+
+	b1:Destroy()
+	b1:Destroy() -- idempotent
+	assert(not b1:IsEnabled(), "destroyed binding IsEnabled is false")
+	assert(input.InputBegan:Count() == 1, "stays connected while b2 remains")
+	assert(router:BindingCount() == 1, "binding count 1")
+
+	b2:Destroy()
+	assert(input.InputBegan:Count() == 0, "auto-disconnects when last binding is removed")
+	assert(input.InputBegan.TotalDisconnects == 1, "one disconnect")
+	assert(router:BindingCount() == 0, "binding count 0")
+
+	-- Re-binding reconnects cleanly
+	local b3 = router:Bind("Ctrl+S", function()
+		fired += 10
+	end)
+	assert(input.InputBegan:Count() == 1, "reconnects on new Bind")
+	assert(input.InputBegan.TotalConnects == 2, "two total connects")
+	input:PressKey(Enum.KeyCode.S)
+	assert(fired == 11, "reconnected binding fired")
+
+	router:Destroy()
+	router:Destroy() -- idempotent
+	assert(router:IsDestroyed(), "router reports destroyed")
+	assert(input.InputBegan:Count() == 0, "Destroy disconnects InputBegan")
+	assert(not b3:IsEnabled(), "router Destroy disables all bindings")
+	b3:Destroy() -- safe after router Destroy
+end
+
+-- 2. Priority wins over registration order; equal priority uses LIFO
+do
+	local input = MockInput.new()
+	local router = Premere.newRouter({ Input = input })
+	local log: { string } = {}
+
+	local bFirst = router:Bind("K", function() table.insert(log, "first") end)
+	local bSecond = router:Bind("K", function() table.insert(log, "second") end)
+	local bLow = router:Bind("K", function() table.insert(log, "low") end, { priority = -5 })
+	local bHigh = router:Bind("K", function() table.insert(log, "high") end, { priority = 10 })
+
+	input:PressKey(Enum.KeyCode.K)
+	Gate.expectLog(log, "high", "highest priority wins")
+
+	bHigh:SetEnabled(false)
+	assert(not bHigh:IsEnabled(), "SetEnabled(false)")
+	input:PressKey(Enum.KeyCode.K)
+	Gate.expectLog(log, "second", "equal priority falls back to most-recently bound (LIFO)")
+
+	bSecond:Destroy()
+	input:PressKey(Enum.KeyCode.K)
+	Gate.expectLog(log, "first", "after LIFO winner destroyed, earlier equal-priority runs")
+
+	bFirst:SetEnabled(false)
+	input:PressKey(Enum.KeyCode.K)
+	Gate.expectLog(log, "low", "falls back to negative priority when higher ones disabled")
+
+	bHigh:SetEnabled(true)
+	input:PressKey(Enum.KeyCode.K)
+	Gate.expectLog(log, "high", "re-enabled high priority wins again")
+
+	bLow:Destroy()
+	router:Destroy()
+end
+
+-- 3. Context stack (PushContext, PopContext top & named, HasContext, GetContext)
+do
+	local input = MockInput.new()
+	local router = Premere.newRouter({ Input = input })
+	local log: { string } = {}
+
+	router:Bind("Esc", function() table.insert(log, "global") end, { priority = 0 })
+	router:Bind("Esc", function() table.insert(log, "inventory") end, { context = "inventory", priority = 5 })
+	router:Bind("Esc", function() table.insert(log, "modal") end, { context = "modal", priority = 10 })
+
+	assert(not router:HasContext("inventory"), "no inventory context initially")
+	assert(router:GetContext() == nil, "no top context initially")
+
+	input:PressKey(Enum.KeyCode.Escape)
+	Gate.expectLog(log, "global", "only global matches when no context active")
+
+	router:PushContext("inventory")
+	assert(router:HasContext("inventory") and router:GetContext() == "inventory", "inventory active")
+	input:PressKey(Enum.KeyCode.Escape)
+	Gate.expectLog(log, "inventory", "inventory context wins")
+
+	router:PushContext("modal")
+	assert(router:HasContext("modal") and router:HasContext("inventory"), "both contexts active")
+	assert(router:GetContext() == "modal", "modal is top")
+	input:PressKey(Enum.KeyCode.Escape)
+	Gate.expectLog(log, "modal", "modal context wins")
+
+	-- Duplicate push requires matching pops
+	router:PushContext("modal")
+	assert(router:PopContext() == "modal", "pop top duplicate modal")
+	assert(router:HasContext("modal"), "still has one modal on stack")
+
+	-- Named out-of-order pop removes inventory while modal remains
+	assert(router:PopContext("inventory") == "inventory", "named pop removes inventory")
+	assert(not router:HasContext("inventory"), "inventory removed")
+	assert(router:HasContext("modal"), "modal still active")
+	assert(router:PopContext("nonexistent") == nil, "popping absent context returns nil")
+
+	assert(router:PopContext() == "modal", "pop remaining modal")
+	assert(not router:HasContext("modal"), "modal cleared")
+	assert(router:PopContext() == nil, "pop on empty stack returns nil")
+
+	input:PressKey(Enum.KeyCode.Escape)
+	Gate.expectLog(log, "global", "back to global after popping all contexts")
+
+	router:Destroy()
+end
+
+-- 4. Dynamic `enabled` predicate, TextBox gating, and gameProcessed gating
+do
+	local input = MockInput.new()
+	local router = Premere.newRouter({ Input = input })
+	local log: { string } = {}
+
+	local allowDynamic = false
+	router:Bind("Enter", function() table.insert(log, "dynamic") end, {
+		priority = 10,
+		enabled = function()
+			return allowDynamic
+		end,
+	})
+	router:Bind("Enter", function() table.insert(log, "fallback") end, { priority = 0 })
+
+	input:PressKey(Enum.KeyCode.Return)
+	Gate.expectLog(log, "fallback", "false enabled predicate skips to fallback")
+
+	allowDynamic = true
+	input:PressKey(Enum.KeyCode.Return)
+	Gate.expectLog(log, "dynamic", "true enabled predicate wins")
+
+	-- TextBox gating
+	local fakeTextBox = { Name = "ChatBox" }
+	input:SetFocusedTextBox(fakeTextBox)
+	input:PressKey(Enum.KeyCode.Return)
+	Gate.expectLog(log, "", "ignored while TextBox focused by default")
+
+	router:Bind("Enter", function() table.insert(log, "textbox-ok") end, {
+		allowInTextBox = true,
+	})
+	input:PressKey(Enum.KeyCode.Return)
+	Gate.expectLog(log, "textbox-ok", "allowInTextBox fires while TextBox focused")
+	input:SetFocusedTextBox(nil)
+
+	-- gameProcessed gating
+	input:PressKey(Enum.KeyCode.Return, true)
+	Gate.expectLog(log, "", "ignored when gameProcessed is true by default")
+
+	router:Bind("Enter", function() table.insert(log, "processed-ok") end, {
+		allowProcessed = true,
+	})
+	input:PressKey(Enum.KeyCode.Return, true)
+	Gate.expectLog(log, "processed-ok", "allowProcessed fires when gameProcessed is true")
+
+	-- Non-keyboard events are ignored by Router
+	input:PressMouse(Enum.UserInputType.MouseButton1, 10, 20, false)
+	Gate.expectLog(log, "", "mouse events ignored by Router")
+
+	router:Destroy()
+end
+
+-- 5. Modifier exact matching via Right/Left modifier keys
+do
+	local input = MockInput.new()
+	local router = Premere.newRouter({ Input = input })
+	local log: { string } = {}
+
+	router:Bind("Ctrl+Shift+Alt+Z", function() table.insert(log, "csa-z") end)
+	router:Bind("Ctrl+Z", function() table.insert(log, "c-z") end)
+
+	input:SetKeyDown(Enum.KeyCode.RightControl, true)
+	input:PressKey(Enum.KeyCode.Z)
+	Gate.expectLog(log, "c-z", "RightControl satisfies Ctrl")
+
+	input:SetKeyDown(Enum.KeyCode.RightShift, true)
+	input:SetKeyDown(Enum.KeyCode.RightAlt, true)
+	input:PressKey(Enum.KeyCode.Z)
+	Gate.expectLog(log, "csa-z", "RightShift + RightAlt + RightControl matches Ctrl+Shift+Alt")
+
+	input:ClearKeys()
+	router:Destroy()
+end
+
+-- 6. Error isolation via xpcall + warn (in callback and in enabled predicate)
+do
+	table.clear(warnings)
+	local input = MockInput.new()
+	local router = Premere.newRouter({ Input = input })
+	local log: { string } = {}
+
+	router:Bind("F1", function()
+		error("boom in callback")
+	end, { priority = 10 })
+
+	-- Throwing predicate must warn and fall through to next binding!
+	router:Bind("F2", function()
+		table.insert(log, "never")
+	end, {
+		priority = 10,
+		enabled = function()
+			error("boom in predicate")
+		end,
+	})
+	router:Bind("F2", function()
+		table.insert(log, "recovered")
+	end, { priority = 0 })
+
+	input:PressKey(Enum.KeyCode.F1)
+	assert(#warnings == 1 and string.find(warnings[1], "boom in callback", 1, true) ~= nil, "callback error warned")
+
+	input:PressKey(Enum.KeyCode.F2)
+	Gate.expectLog(log, "recovered", "throwing predicate falls through cleanly")
+	assert(#warnings == 2 and string.find(warnings[2], "boom in predicate", 1, true) ~= nil, "predicate error warned")
+
+	-- Direct Dispatch API
+	assert(router:Dispatch(Enum.KeyCode.F2, nil, false, false) == true, "Dispatch returns true on match")
+	Gate.expectLog(log, "recovered", "Dispatch invokes matching binding")
+	assert(router:Dispatch(Enum.KeyCode.F9) == false, "Dispatch returns false on miss")
+
+	router:Destroy()
+
+	-- Binding on a destroyed router raises clearly
+	local ok = pcall(function()
+		router:Bind("A", function() end)
+	end)
+	assert(not ok, "Bind on destroyed Router must error")
+end
+
+print("router spec passed")

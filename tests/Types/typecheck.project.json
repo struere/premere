@@ -1,0 +1,11 @@
+{
+  "name": "PremereTypecheck",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Premere": { "$path": "../../src" },
+      "Valid": { "$path": "valid.luau" },
+      "Invalid": { "$path": "invalid.luau" }
+    }
+  }
+}
