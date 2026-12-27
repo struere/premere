@@ -1,0 +1,166 @@
+---
+---
+
+<div class="cx demo-frame" data-chord>
+	<div class="cx-frame">
+		<div class="cx-bar-top">
+			<div class="cx-control">
+				<label class="cx-control-label" for="chord-text">Type a shortcut</label>
+				<input id="chord-text" type="text" value="shift + ctrl + s" autocomplete="off" autocapitalize="off" spellcheck="false" data-text />
+			</div>
+			<div class="cx-control">
+				<span class="cx-control-label" id="chord-capture-label">Or press one</span>
+				<button type="button" class="capture" aria-describedby="chord-capture-label" aria-pressed="false" data-capture>Capture keys</button>
+			</div>
+			<p class="cx-note" data-note>
+				Order, case and spacing do not matter. Try <code>cmd+esc</code> or a mistake such as <code>ctrl+ctrl+s</code>.
+			</p>
+		</div>
+		<div class="cx-body result" aria-live="polite">
+			<p class="keys" data-keys><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>S</kbd></p>
+			<p class="line" data-line>router:Bind("Ctrl+Shift+S", callback)</p>
+		</div>
+	</div>
+</div>
+
+<script>
+	import { chordFromEvent, parseChord, type Chord } from '../lib/demo';
+
+	for (const root of document.querySelectorAll<HTMLElement>('[data-chord]')) {
+		const text = root.querySelector<HTMLInputElement>('[data-text]')!;
+		const capture = root.querySelector<HTMLButtonElement>('[data-capture]')!;
+		const keys = root.querySelector<HTMLElement>('[data-keys]')!;
+		const line = root.querySelector<HTMLElement>('[data-line]')!;
+
+		const show = (chord: Chord) => {
+			keys.replaceChildren(
+				...chord.parts.map((part) => {
+					const kbd = document.createElement('kbd');
+					kbd.textContent = part;
+					return kbd;
+				})
+			);
+			line.classList.remove('error');
+			line.textContent = `router:Bind(${JSON.stringify(chord.canonical)}, callback)`;
+		};
+
+		const parse = () => {
+			try {
+				show(parseChord(text.value));
+			} catch (e) {
+				keys.replaceChildren();
+				line.classList.add('error');
+				line.textContent = (e as Error).message;
+			}
+		};
+		text.addEventListener('input', parse);
+
+		const setCapturing = (on: boolean) => {
+			capture.setAttribute('aria-pressed', String(on));
+			capture.textContent = on ? 'Press any keys…' : 'Capture keys';
+		};
+		capture.addEventListener('click', () => {
+			capture.focus();
+			setCapturing(capture.getAttribute('aria-pressed') !== 'true');
+		});
+		capture.addEventListener('blur', () => setCapturing(false));
+		capture.addEventListener('keydown', (e) => {
+			// Tab always leaves, so the keyboard is never trapped.
+			if (capture.getAttribute('aria-pressed') !== 'true' || e.code === 'Tab') return;
+			e.preventDefault();
+			if (e.repeat) return;
+			const chord = chordFromEvent(e);
+			if (!chord) return;
+			show(chord);
+			text.value = chord.canonical;
+		});
+		// Space and Enter would otherwise click the button again.
+		capture.addEventListener('keyup', (e) => {
+			if (capture.getAttribute('aria-pressed') === 'true') e.preventDefault();
+		});
+		parse();
+	}
+</script>
+
+<style>
+	input,
+	.capture {
+		appearance: none;
+		border: 1px solid var(--st-border-strong);
+		border-radius: var(--st-radius);
+		background: var(--st-surface);
+		color: var(--st-ink);
+		padding: 0.4375rem 0.75rem;
+		font: inherit;
+	}
+
+	input {
+		width: 14rem;
+		max-width: 100%;
+		font-family: var(--sl-font-mono);
+	}
+
+	.capture {
+		min-width: 9.5rem;
+		font-weight: 500;
+		cursor: pointer;
+	}
+
+	.capture:hover {
+		background: var(--st-surface-hover);
+	}
+
+	.capture[aria-pressed='true'] {
+		border-color: var(--st-accent);
+		background: var(--st-accent-wash);
+	}
+
+	.cx-note {
+		flex: 1 1 18rem;
+	}
+
+	.result {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 1rem 2rem;
+		min-height: 6.5rem;
+	}
+
+	.keys {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+	}
+
+	.keys:empty {
+		display: none;
+	}
+
+	.keys :global(kbd) {
+		display: grid;
+		place-items: center;
+		min-width: 3rem;
+		height: 3rem;
+		border: 1px solid var(--st-border-strong);
+		border-bottom-width: 4px;
+		border-radius: var(--st-radius);
+		background: var(--st-recessed);
+		color: var(--st-ink);
+		padding-inline: 0.75rem;
+		font-family: var(--sl-font);
+		font-size: 1rem;
+		font-weight: 500;
+	}
+
+	.line {
+		color: var(--st-body);
+		font-family: var(--sl-font-mono);
+		font-size: var(--sl-text-sm);
+		overflow-wrap: anywhere;
+	}
+
+	.line.error {
+		color: var(--sl-color-red-high, var(--sl-color-red));
+	}
+</style>
