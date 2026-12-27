@@ -234,6 +234,50 @@ do
 	router:Destroy()
 end
 
+-- 5b. A modifier key bound by itself, and predicates that change the bucket
+do
+	local input = MockInput.new()
+	local router = Premere.newRouter({ Input = input })
+	local log: { any } = {}
+	router:Bind("LeftShift", function()
+		table.insert(log, "sprint")
+	end)
+	router:Bind("Ctrl+LeftShift", function()
+		table.insert(log, "ctrl-sprint")
+	end)
+
+	-- Roblox reports the key as down by the time InputBegan fires.
+	input:SetKeyDown(Enum.KeyCode.LeftShift, true)
+	input:PressKey(Enum.KeyCode.LeftShift)
+	Gate.expectLog(log, "sprint", "LeftShift alone")
+	input:SetKeyDown(Enum.KeyCode.LeftControl, true)
+	input:PressKey(Enum.KeyCode.LeftShift)
+	Gate.expectLog(log, "ctrl-sprint", "Ctrl held, then LeftShift")
+	input:ClearKeys()
+
+	local low = 0
+	router:Bind("K", function()
+		low += 1
+	end, { priority = 1 })
+	local high: any
+	router:Bind("K", function() end, {
+		priority = 2,
+		enabled = function()
+			high:Destroy()
+			return false
+		end,
+	})
+	high = router:Bind("K", function() end, {
+		priority = 3,
+		enabled = function()
+			return false
+		end,
+	})
+	assert(router:Dispatch(Enum.KeyCode.K), "a binding after the shifted one still wins")
+	assert(low == 1, "low-priority binding ran")
+	router:Destroy()
+end
+
 -- 6. Error isolation via xpcall + warn (in callback and in enabled predicate)
 do
 	table.clear(warnings)

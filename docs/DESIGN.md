@@ -84,16 +84,14 @@ context):
 
 | Benchmark | Median ns/op | Throughput |
 | --- | ---: | ---: |
-| `parseChord (8 chords rotating)` | 3070.4 ns | 325,689 ops/s |
-| `matchesChord (ParsedChord, hit)` | 578.7 ns | 1,728,104 ops/s |
-| `matchesChord (ParsedChord, miss)` | 463.0 ns | 2,159,715 ops/s |
-| `router:Dispatch (32 binds, hit)` | 868.1 ns | 1,151,896 ops/s |
-| `router:Dispatch (32 binds, miss)` | 382.0 ns | 2,617,705 ops/s |
-| `router InputBegan (32 binds, hit)` | 3636.1 ns | 275,022 ops/s |
-| `router InputBegan (32 binds, miss)` | 608.4 ns | 1,643,731 ops/s |
+| `parseChord (8 chords rotating)` | 2511.4 ns | 398,181 ops/s |
+| `matchesChord (ParsedChord, hit)` | 439.4 ns | 2,275,763 ops/s |
+| `matchesChord (ParsedChord, miss)` | 420.8 ns | 2,376,223 ops/s |
+| `router:Dispatch (32 binds, hit)` | 782.9 ns | 1,277,244 ops/s |
+| `router:Dispatch (32 binds, miss)` | 348.5 ns | 2,869,375 ops/s |
+| `router InputBegan (32 binds, hit)` | 3564.9 ns | 280,512 ops/s |
+| `router InputBegan (32 binds, miss)` | 574.1 ns | 1,741,924 ops/s |
 
 *Note:* `router InputBegan (hit)` includes Lune's mock `IsKeyDown` checks across
 modifier keys; `router InputBegan (miss)` short-circuits before reading any
-modifier state or `GetFocusedTextBox()`. Under Roblox native codegen
-(`--!native`, `--!optimize 2`), integer bucket dispatch and bitmask matching
-compile directly to native instructions.
+modifier state or `GetFocusedTextBox()`.

@@ -268,6 +268,24 @@ local UIT_MOUSE3 = tryUserInputType("MouseButton3")
 local UIT_MOUSEMOVE = tryUserInputType("MouseMovement")
 local UIT_TOUCH = tryUserInputType("Touch")
 
+-- The modifier each physical modifier key holds down, by KeyCode value.
+local MODIFIER_OF_KEY: { [number]: number } = {}
+for mask, names in
+	{
+		[MOD_CTRL] = { "LeftControl", "RightControl" },
+		[MOD_SHIFT] = { "LeftShift", "RightShift" },
+		[MOD_ALT] = { "LeftAlt", "RightAlt" },
+		[MOD_META] = { "LeftMeta", "RightMeta", "LeftSuper", "RightSuper" },
+	}
+do
+	for _, name in names do
+		local item = tryKeyCode(name)
+		if item ~= nil then
+			MODIFIER_OF_KEY[item.Value] = mask
+		end
+	end
+end
+
 local MODIFIER_MASK: { [string]: number } = {
 	ctrl = MOD_CTRL,
 	control = MOD_CTRL,
@@ -665,6 +683,8 @@ local function dispatchRouter(
 							-- Predicate destroyed this binding; bucket shifted down.
 							continue
 						end
+						-- It may have added or destroyed others ahead of this one.
+						i = table.find(bucket, b) or i
 					end
 					if allowed then
 						safeCall("binding callback", b._callback)
@@ -700,6 +720,12 @@ local function ensureRouterConnected(self: any)
 			return
 		end
 		local modMask = readModifiersMask(input)
+		-- A modifier key is already down when its own press arrives. Not counting it
+		-- lets a chord such as "LeftShift" or "Ctrl+LeftShift" match.
+		local own = MODIFIER_OF_KEY[keyCode.Value]
+		if own ~= nil then
+			modMask = bit32.band(modMask, bit32.bnot(own))
+		end
 		local inTextBox = false
 		local getFocused = input.GetFocusedTextBox
 		if type(getFocused) == "function" then

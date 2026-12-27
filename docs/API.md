@@ -41,6 +41,7 @@ Parses a keyboard chord string with grammar `[Modifier+]*Key`:
   - Digits `"0"`–`"9"` (`Zero`–`Nine`)
   - Punctuation `","`, `"."`, `"/"`, `"-"`, `"="`, `";"`, `"'"`, `"["`, `"]"`, `"\\"`, `` "`" ``, `"plus"`
   - Short names `"esc"`, `"enter"`, `"ret"`, `"del"`, `"ins"`, `"bs"`, `"bksp"`, `"pgup"`, `"pgdn"`, `"pgdown"`, `"spc"`, `"spacebar"`, `"arrowleft"`, `"arrowright"`, `"arrowup"`, `"arrowdown"`
+- **Modifier keys as the key:** use the physical key name, such as `"LeftShift"` or `"Ctrl+LeftAlt"`. A router does not count that key as its own modifier, so `"LeftShift"` fires when Shift is pressed alone.
 - **Validation:** raises immediately on empty strings, missing keys (`"Ctrl"`, `"Ctrl+"`), empty tokens (`"+S"`, `"Ctrl++S"`), duplicate modifiers (`"Ctrl+Control+S"`), invalid modifiers or multiple keys (`"Foo+S"`, `"A+B"`, `"S+Ctrl"`), or unknown keys (`"Unknown"`, `"NotAKey"`).
 
 Returns a frozen `ParsedChord`:
