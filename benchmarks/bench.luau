@@ -45,20 +45,37 @@ local isNative = mode == "native"
 
 local function loadPremere(native: boolean): any
 	local source = fs.readFile("src/init.luau")
-	local body = string.gsub(source, "^%s*(%-%-![^\n]*\n)+", "")
-	local header = if native then "--!native\n--!optimize 2\n" else "--!optimize 2\n"
 	local env: { [string]: any } = {}
 	for k, v in roblox :: any do
 		env[k] = v
 	end
 	env.task = task
 	env.warn = function() end
-	local chunk = luau.load(header .. body, {
-		debugName = "src/init.luau",
-		environment = env,
-		codegenEnabled = native,
-	})
-	return chunk()
+	if not native then
+		return luau.load(source, { debugName = "src/init.luau", environment = env })()
+	end
+	-- Lune leaves a chunk interpreted when `environment` is set, so pass globals as parameters.
+	local names, values = {}, {}
+	for name in env do
+		if string.find(source, `%f[%w_]{name}%f[^%w_]`) then
+			table.insert(names, name)
+		end
+	end
+	table.sort(names)
+	for index, name in names do
+		values[index] = env[name]
+	end
+	local start = 1
+	while string.sub(source, start, start + 2) == "--!" do
+		start = (string.find(source, "\n", start, true) or #source) + 1
+	end
+	local wrapped = string.sub(source, 1, start - 1)
+		.. `return function({table.concat(names, ", ")}) `
+		.. string.sub(source, start)
+		.. "\nend"
+	return luau.load(wrapped, { debugName = "src/init.luau", codegenEnabled = true })()(
+		table.unpack(values, 1, #names)
+	)
 end
 
 local Premere = loadPremere(isNative)

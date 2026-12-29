@@ -414,5 +414,178 @@ do
 	)
 end
 
+-- 6. Reentrant scale() cancelling/destroying drag during InputEnded and Cancel
+do
+	table.clear(warnings)
+	for _, via in { "end", "cancel" } do
+		local input = MockInput.new()
+		local cancelScale = false
+		local ends, cancels = 0, 0
+		local drag: any
+		drag = Premere.newDrag({
+			Input = input,
+			mouseSlop = 4,
+			scale = function()
+				if cancelScale then
+					cancelScale = false
+					drag:Cancel()
+				end
+				return 1
+			end,
+			onEnd = function()
+				ends += 1
+			end,
+			onCancel = function()
+				cancels += 1
+			end,
+		})
+		local m = MockInput.makeInput(Enum.UserInputType.MouseButton1, nil, 0, 0)
+		drag:Press(m)
+		input:MoveMouse(10, 0)
+		assert(drag:IsDragging())
+		cancelScale = true
+		if via == "end" then
+			input:ReleaseMouse(Enum.UserInputType.MouseButton1, 12, 0)
+			assert(ends == 0 and cancels == 1, "reentrant Cancel inside scale() prevents onEnd")
+		else
+			drag:Cancel()
+			assert(ends == 0 and cancels == 1, "reentrant Cancel inside scale() prevents double onCancel")
+		end
+		drag:Destroy()
+	end
+end
+
+-- 7. Stale task.delay hold callback fired after Cancel + new Press is ignored by session guard
+do
+	local pendingTimers: { () -> () } = {}
+	local fakeTask = {
+		delay = function(_t: number, fn: () -> ())
+			table.insert(pendingTimers, fn)
+			return coroutine.create(function() end)
+		end,
+		cancel = function() end,
+	}
+	local StalePremere = Loader.new({ task = fakeTask, warn = function() end }):require("src/init.luau")
+	local input = MockInput.new()
+	local starts = 0
+	local drag = StalePremere.newDrag({
+		Input = input,
+		touchSlop = 10,
+		touchHold = 0.4,
+		onStart = function()
+			starts += 1
+		end,
+	})
+	local t1 = MockInput.makeInput(Enum.UserInputType.Touch, nil, 0, 0)
+	local t2 = MockInput.makeInput(Enum.UserInputType.Touch, nil, 10, 10)
+	assert(drag:Press(t1))
+	assert(#pendingTimers == 1)
+	local staleFn = pendingTimers[1]
+	drag:Cancel()
+	assert(drag:Press(t2))
+	assert(drag:IsPending() and not drag:IsDragging())
+	staleFn()
+	assert(drag:IsPending() and not drag:IsDragging() and starts == 0, "stale hold timer ignored for new press")
+	pendingTimers[2]()
+	assert(drag:IsDragging() and starts == 1, "current hold timer starts drag")
+	drag:Destroy()
+end
+
+-- A scale() that cancels or destroys the drag before it starts must stop it starting.
+do
+	for _, action in { "Cancel", "Destroy", "Restart" } do
+		for _, start in { "touch", "hold", "mouse" } do
+			local timers: { () -> () } = {}
+			local P = Loader.new({
+				task = {
+					delay = function(_: number, fn: () -> ())
+						table.insert(timers, fn)
+						return coroutine.create(function() end)
+					end,
+					cancel = function() end,
+				},
+				warn = function() end,
+			}):require("src/init.luau")
+			local input = MockInput.new()
+			local starts, armed = 0, true
+			local drag: any
+			local second = MockInput.makeInput(Enum.UserInputType.MouseButton1, nil, 500, 500)
+			drag = P.newDrag({
+				Input = input,
+				touchHold = if start == "hold" then 0.4 else 0,
+				scale = function()
+					if armed then
+						armed = false
+						if action == "Restart" then
+							drag:Cancel()
+							drag:Press(second)
+						else
+							drag[action](drag)
+						end
+					end
+					return 1
+				end,
+				onStart = function()
+					starts += 1
+				end,
+			})
+			local label = `{action} from scale() on {start}`
+			local kind = if start == "mouse" then Enum.UserInputType.MouseButton1 else Enum.UserInputType.Touch
+			drag:Press(MockInput.makeInput(kind, nil, 0, 0))
+			if start == "hold" then
+				timers[1]()
+			elseif start == "mouse" then
+				input:MoveMouse(100, 0)
+			end
+			assert(not armed, `{label}: scale() must run`)
+			assert(starts == 0 and not drag:IsDragging(), `{label}: the drag must not start`)
+			assert(drag:IsPending() == (action == "Restart"), `{label}: only a new press may be pending`)
+			if action ~= "Destroy" then
+				drag:Cancel()
+				assert(drag:Press(MockInput.makeInput(Enum.UserInputType.MouseButton1, nil, 0, 0)), `{label}: must accept a new press`)
+			end
+			drag:Destroy()
+			assert(input.InputChanged:Count() == 0 and input.InputEnded:Count() == 0, `{label}: no listener left`)
+		end
+	end
+end
+
+-- A capture that finishes, or restarts and then fails, during Connect.
+do
+	local input = MockInput.new()
+	local signal: any = input.InputBegan
+	local connect = signal.Connect
+	local captured = 0
+	signal.Connect = function(self: any, fn: any)
+		local conn = connect(self, fn)
+		input:PressKey(Enum.KeyCode.K)
+		return conn
+	end
+	local capture = Premere.newCapture({
+		Input = input,
+		onCapture = function()
+			captured += 1
+		end,
+	})
+	capture:Start()
+	assert(captured == 1 and not capture:IsCapturing())
+	assert(signal:Count() == 0, "a capture finished during Connect must disconnect")
+
+	local calls = 0
+	signal.Connect = function(self: any, fn: any)
+		calls += 1
+		if calls == 1 then
+			capture:Cancel()
+			capture:Start()
+			error("connect boom")
+		end
+		return connect(self, fn)
+	end
+	assert(not pcall(capture.Start, capture))
+	assert(capture:IsCapturing() and signal:Count() == 1, "the restarted capture must survive")
+	capture:Destroy()
+	assert(signal:Count() == 0)
+end
+
 stopWatchdog()
 print("capture_and_drag spec passed")

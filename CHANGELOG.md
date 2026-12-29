@@ -2,6 +2,20 @@
 
 All notable changes to Premere are documented here.
 
+## Unreleased
+
+### Changed
+- **Smaller module load (`src/init.luau`):** one `GetEnumItems()` pass and compact name-pair strings replace 91 load-time `pcall` closures. Native code for the module body dropped from 89.9 KB to 35.3 KB, and for the whole module from 335 KB to 293 KB. Native import is 9-14% faster and interpreted import about 5% (two sets of fresh processes). The key tables are identical.
+- **Error locations (`src/init.luau`):** every public validation error names the caller's file and line, including bad chord strings passed to `Router:Bind` and `matchesChord`, which used to name a line inside Premere. Messages are unchanged.
+- **Native benchmark & faster gate:** `benchmarks/bench.luau` passes globals as parameters in native mode so Lune enables codegen instead of silently falling back to the interpreter when `environment` is set. `Gate.watchdog()` uses a cancellable `task.wait(0.05)` loop instead of `task.delay(5, ...)`.
+- **Tests:** added `tests/Spec/errors.spec.luau` (caller file and line checks in both modes, plus `Bind`/`Start` failure atomicity), router callback/predicate reentrancy specs, reentrant `scale()` specs, and a mocked stale `task.delay` session-guard spec.
+
+### Fixed
+- `Router:Bind` undoes the binding if `InputBegan` is missing or `Connect` throws, and handles a custom adapter whose `Connect` binds, destroys the router or fires at once. This adds about 0.2 µs to a router's first `Bind`.
+- `Capture:Start` no longer stays capturing if `Connect` throws, and disconnects if the capture finished, was cancelled or was restarted during `Connect`.
+- A `scale()` callback that cancels, destroys or restarts the drag can no longer start, move, end or cancel it with stale state. Before, a touch drag could get stuck and refuse every later press.
+- `Press` no longer leaves the drag pending when it fails because `task.delay` is unavailable.
+
 ## 0.1.0 - 26 December 2026
 
 Initial release of Premere, part of [Struere](https://github.com/struere).

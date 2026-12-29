@@ -345,4 +345,145 @@ do
 	router:Destroy()
 end
 
+-- 7. Reentrancy: callbacks and predicates that unbind, push context, destroy router, or throw
+do
+	table.clear(warnings)
+	local input = MockInput.new()
+	local router = Premere.newRouter({ Input = input })
+	local log: { string } = {}
+
+	-- Callback unbinds itself and pushes a context
+	local selfBind: any
+	selfBind = router:Bind("A", function()
+		table.insert(log, "self")
+		selfBind:Destroy()
+		router:PushContext("after")
+	end)
+	router:Bind("A", function()
+		table.insert(log, "after-ctx")
+	end, { context = "after", priority = 5 })
+	input:PressKey(Enum.KeyCode.A)
+	Gate.expectLog(log, "self", "callback unbinds self and pushes context")
+	assert(not selfBind:IsEnabled() and router:HasContext("after"), "state updated after self-unbind callback")
+	input:PressKey(Enum.KeyCode.A)
+	Gate.expectLog(log, "after-ctx", "new context binding handles next press")
+
+	-- Callback destroys router and throws afterward
+	router:Bind("B", function()
+		router:Destroy()
+		error("post-destroy boom")
+	end)
+	input:PressKey(Enum.KeyCode.B)
+	assert(router:IsDestroyed(), "router destroyed inside callback")
+	assert(#warnings == 1 and string.find(warnings[1], "post-destroy boom", 1, true) ~= nil, "post-destroy throw warned")
+	assert(input.InputBegan:Count() == 0, "InputBegan disconnected after callback Destroy")
+
+	-- Predicate destroys router while evaluating
+	local r2 = Premere.newRouter({ Input = input })
+	local ranAfterDestroy = false
+	r2:Bind("C", function()
+		ranAfterDestroy = true
+	end, { priority = 1 })
+	r2:Bind("C", function()
+		ranAfterDestroy = true
+	end, {
+		priority = 2,
+		enabled = function()
+			r2:Destroy()
+			return false
+		end,
+	})
+	assert(not r2:Dispatch(Enum.KeyCode.C), "predicate destroying router aborts dispatch")
+	assert(not ranAfterDestroy and r2:IsDestroyed(), "no fallback runs after predicate destroys router")
+
+	-- Predicate removes a higher-priority binding ahead of current one; remaining binding still runs
+	local r3 = Premere.newRouter({ Input = input })
+	local hitLow = false
+	local topBind: any
+	local midBind: any
+	r3:Bind("D", function() hitLow = true end, { priority = 1 })
+	midBind = r3:Bind("D", function() end, {
+		priority = 2,
+		enabled = function()
+			topBind:Destroy()
+			return false
+		end,
+	})
+	topBind = r3:Bind("D", function() end, {
+		priority = 3,
+		enabled = function()
+			return false
+		end,
+	})
+	assert(r3:Dispatch(Enum.KeyCode.D) and hitLow, "bucket mutation ahead of current binding handled cleanly")
+	midBind:Destroy()
+	r3:Destroy()
+
+	-- Callback calling Dispatch reentrantly
+	local r4 = Premere.newRouter({ Input = input })
+	local depth = 0
+	r4:Bind("E", function()
+		depth += 1
+		if depth == 1 then
+			r4:Dispatch(Enum.KeyCode.E)
+		end
+	end)
+	assert(r4:Dispatch(Enum.KeyCode.E) and depth == 2, "reentrant Dispatch from callback works")
+	r4:Destroy()
+end
+
+-- A custom adapter's Connect may call back into the router.
+do
+	local function reentrant(during: (any, () -> ()) -> ())
+		local input = MockInput.new()
+		local signal: any = input.InputBegan
+		local connect = signal.Connect
+		local router = Premere.newRouter({ Input = input })
+		local depth = 0
+		signal.Connect = function(self: any, fn: any)
+			local conn = connect(self, fn)
+			depth += 1
+			if depth == 1 then
+				during(router, function()
+					input:PressKey(Enum.KeyCode.K)
+				end)
+			end
+			return conn
+		end
+		return input, router
+	end
+
+	local hits, inner = 0, 0
+	local input, router = reentrant(function(r)
+		r:Bind("K", function()
+			inner += 1
+		end)
+	end)
+	router:Bind("K", function()
+		hits += 1
+	end)
+	assert(input.InputBegan:Count() == 1, "Bind during Connect must leave one connection")
+	input:PressKey(Enum.KeyCode.K)
+	assert(hits + inner == 1, "one binding runs per key press")
+	router:Destroy()
+	assert(input.InputBegan:Count() == 0, "Destroy after a nested Bind must disconnect")
+
+	input, router = reentrant(function(r)
+		r:Destroy()
+	end)
+	local binding = router:Bind("K", function() end)
+	assert(not binding:IsEnabled() and router:BindingCount() == 0, "a router destroyed during Connect keeps no binding")
+	assert(input.InputBegan:Count() == 0, "a router destroyed during Connect must disconnect")
+
+	hits = 0
+	input, router = reentrant(function(_, press)
+		press()
+	end)
+	router:Bind("K", function()
+		hits += 1
+	end)
+	assert(hits == 1, "a key pressed during Connect reaches the new binding")
+	router:Destroy()
+end
+
 print("router spec passed")

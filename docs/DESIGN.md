@@ -75,6 +75,12 @@ built for [Struere](https://github.com/struere) to pair cleanly with
 - `Binding`, `Router`, `Capture`, and `DragRecognizer` all expose idempotent
   `:Destroy()` methods so they drop directly into `Purgare:Add(...)`.
 
+### Native code & rejected experiments
+
+- The compiler skips none of Premere's 62 functions and reports no lowering errors. The module body uses compact name-pair strings and a single `GetEnumItems()` pass, which keeps its native code at 35.3 KB instead of 89.9 KB with inlined `pcall` closures.
+- Intermediate table-literal alias/canonical refactor (`p_table`): rejected in favour of the compact pair strings (`p_str`) because it left `[top level]` at 44.3 KB (native total import 24.61 ms, +113 KiB heap vs 22.07 ms, +108 KiB).
+- Native speedup gate (`Native.check`): not added because Premere's hot paths are string parsing, table lookups, and callbacks (~1.3×–2.0× native speedup), too small for a non-flaky threshold.
+
 ## Benchmarks
 
 Measured with [benchmarks/bench.luau](../benchmarks/bench.luau) under Lune
