@@ -17,7 +17,7 @@ local Premere = require(ReplicatedStorage.Premere)
 
 | Member | Meaning |
 | --- | --- |
-| `Premere.VERSION` | Version string (e.g. `"0.1.0"`). |
+| `Premere.VERSION` | Version string (e.g. `"0.1.1"`). |
 | `Premere.parseChord(chord)` | Parses a chord string into a frozen `ParsedChord`. |
 | `Premere.formatChord(parsed)` | Formats a `ParsedChord` into its canonical display string. |
 | `Premere.matchesChord(chord, keyCode, modifiers)` | Checks whether `keyCode` and `modifiers` exactly match `chord`. |

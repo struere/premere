@@ -2,7 +2,7 @@
 
 All notable changes to Premere are documented here.
 
-## Unreleased
+## 0.1.1 - 29 December 2026
 
 ### Changed
 - **Smaller module load (`src/init.luau`):** one `GetEnumItems()` pass and compact name-pair strings replace 91 load-time `pcall` closures. Native code for the module body dropped from 89.9 KB to 35.3 KB, and for the whole module from 335 KB to 293 KB. Native import is 9-14% faster and interpreted import about 5% (two sets of fresh processes). The key tables are identical.
@@ -11,6 +11,7 @@ All notable changes to Premere are documented here.
 - **Tests:** added `tests/Spec/errors.spec.luau` (caller file and line checks in both modes, plus `Bind`/`Start` failure atomicity), router callback/predicate reentrancy specs, reentrant `scale()` specs, and a mocked stale `task.delay` session-guard spec.
 
 ### Fixed
+- A binding whose predicate disables it, or leaves its context, no longer fires for that press. A `Capture` restarted from its own filter ignores the earlier run.
 - `Router:Bind` undoes the binding if `InputBegan` is missing or `Connect` throws, and handles a custom adapter whose `Connect` binds, destroys the router or fires at once. This adds about 0.2 µs to a router's first `Bind`.
 - `Capture:Start` no longer stays capturing if `Connect` throws, and disconnects if the capture finished, was cancelled or was restarted during `Connect`.
 - A `scale()` callback that cancels, destroys or restarts the drag can no longer start, move, end or cancel it with stale state. Before, a touch drag could get stuck and refuse every later press.
