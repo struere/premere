@@ -272,7 +272,10 @@ do
 	for _, item in Enum.KeyCode:GetEnumItems() do
 		local name = item.Name
 		keyByName[name] = item
-		if name ~= "Unknown" then
+		-- An unidentified key. Roblox renamed it from Unknown to None, so go by its value.
+		if item.Value == 0 then
+			KC_UNKNOWN = item
+		else
 			KEY_BY_LOWER[string.lower(name)] = item
 		end
 	end
@@ -288,7 +291,6 @@ do
 	KC_LSUPER = keyByName.LeftSuper
 	KC_RSUPER = keyByName.RightSuper
 	KC_ESCAPE = keyByName.Escape
-	KC_UNKNOWN = keyByName.Unknown
 
 	local uitByName: { [string]: Enum.UserInputType } = {}
 	for _, item in Enum.UserInputType:GetEnumItems() do

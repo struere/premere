@@ -141,6 +141,7 @@ do
 	expectError(function() Premere.parseChord("S+Ctrl") end, "invalid modifier", "key before modifier")
 	expectError(function() Premere.parseChord("Ctrl+NotARealKey") end, "unknown key", "unknown key")
 	expectError(function() Premere.parseChord("Unknown") end, "unknown key", "Enum.KeyCode.Unknown rejected")
+	expectError(function() Premere.parseChord("None") end, "unknown key", "Enum.KeyCode.None rejected")
 	expectError(function() (Premere.parseChord :: any)(123) end, "expected string", "non-string chord")
 end
 

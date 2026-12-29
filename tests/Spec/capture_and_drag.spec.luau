@@ -54,6 +54,28 @@ do
 	capture:Destroy()
 end
 
+-- A key Roblox cannot identify is neither captured nor able to cancel.
+do
+	local input = MockInput.new()
+	local result: any, cancels = nil, 0
+	local capture = Premere.newCapture({
+		Input = input,
+		cancelKey = Enum.KeyCode.None,
+		onCapture = function(key)
+			result = key
+		end,
+		onCancel = function()
+			cancels += 1
+		end,
+	})
+	capture:Start()
+	input:PressKey(Enum.KeyCode.None)
+	assert(result == nil and cancels == 0 and capture:IsCapturing(), "an unidentified key is ignored")
+	input:PressKey(Enum.KeyCode.Escape)
+	assert(result == Enum.KeyCode.Escape and cancels == 0, "no key cancels")
+	capture:Destroy()
+end
+
 -- 1. Single-shot key capture, lazy connect/disconnect, re-arming
 do
 	local input = MockInput.new()
@@ -158,7 +180,7 @@ do
 	assert(#warnings == 1 and string.find(warnings[1], "filter boom", 1, true) ~= nil, "filter error warned")
 
 	-- MouseMovement is NOT a mouse button
-	input.InputBegan:Fire(MockInput.makeInput(Enum.UserInputType.MouseMovement, Enum.KeyCode.Unknown, 10, 10), false)
+	input.InputBegan:Fire(MockInput.makeInput(Enum.UserInputType.MouseMovement, Enum.KeyCode.None, 10, 10), false)
 	assert(#captured == 0 and cap:IsCapturing(), "MouseMovement ignored")
 
 	-- MouseButton2 captured!

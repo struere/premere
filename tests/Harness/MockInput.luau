@@ -72,12 +72,15 @@ local function newSignal(): MockSignal
 	return sig
 end
 
+-- What Roblox reports for a key it cannot identify.
+local UNKNOWN_KEY = Enum.KeyCode.None
+
 local MockInput = {}
 
 function MockInput.makeInput(inputType: any, keyCode: any?, x: number?, y: number?): any
 	return {
 		UserInputType = inputType,
-		KeyCode = keyCode or Enum.KeyCode.Unknown,
+		KeyCode = keyCode or UNKNOWN_KEY,
 		Position = Vector3.new(x or 0, y or 0, 0),
 	}
 end
@@ -121,19 +124,19 @@ function MockInput.new(): MockInput
 	end
 
 	function adapter:PressMouse(button: any, x: number?, y: number?, gameProcessed: boolean?): any
-		local obj = MockInput.makeInput(button, Enum.KeyCode.Unknown, x or 0, y or 0)
+		local obj = MockInput.makeInput(button, UNKNOWN_KEY, x or 0, y or 0)
 		adapter.InputBegan:Fire(obj, gameProcessed == true)
 		return obj
 	end
 
 	function adapter:MoveMouse(x: number, y: number): any
-		local obj = MockInput.makeInput(Enum.UserInputType.MouseMovement, Enum.KeyCode.Unknown, x, y)
+		local obj = MockInput.makeInput(Enum.UserInputType.MouseMovement, UNKNOWN_KEY, x, y)
 		adapter.InputChanged:Fire(obj, false)
 		return obj
 	end
 
 	function adapter:ReleaseMouse(button: any?, x: number?, y: number?): any
-		local obj = MockInput.makeInput(button or Enum.UserInputType.MouseButton1, Enum.KeyCode.Unknown, x or 0, y or 0)
+		local obj = MockInput.makeInput(button or Enum.UserInputType.MouseButton1, UNKNOWN_KEY, x or 0, y or 0)
 		adapter.InputEnded:Fire(obj, false)
 		return obj
 	end

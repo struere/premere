@@ -37,12 +37,12 @@ Parses a keyboard chord string with grammar `[Modifier+]*Key`:
   - `Shift`: `shift`
   - `Alt`: `alt`, `option`, `opt`
   - `Meta`: `meta`, `cmd`, `command`, `super`, `win`, `windows`
-- **Keys:** every `Enum.KeyCode` item name (except `Unknown`), plus aliases:
+- **Keys:** every `Enum.KeyCode` item name (except `None`, once called `Unknown`), plus aliases:
   - Digits `"0"`–`"9"` (`Zero`–`Nine`)
   - Punctuation `","`, `"."`, `"/"`, `"-"`, `"="`, `";"`, `"'"`, `"["`, `"]"`, `"\\"`, `` "`" ``, `"plus"`
   - Short names `"esc"`, `"enter"`, `"ret"`, `"del"`, `"ins"`, `"bs"`, `"bksp"`, `"pgup"`, `"pgdn"`, `"pgdown"`, `"spc"`, `"spacebar"`, `"arrowleft"`, `"arrowright"`, `"arrowup"`, `"arrowdown"`
 - **Modifier keys as the key:** use the physical key name, such as `"LeftShift"` or `"Ctrl+LeftAlt"`. A router does not count that key as its own modifier, so `"LeftShift"` fires when Shift is pressed alone.
-- **Validation:** raises immediately on empty strings, missing keys (`"Ctrl"`, `"Ctrl+"`), empty tokens (`"+S"`, `"Ctrl++S"`), duplicate modifiers (`"Ctrl+Control+S"`), invalid modifiers or multiple keys (`"Foo+S"`, `"A+B"`, `"S+Ctrl"`), or unknown keys (`"Unknown"`, `"NotAKey"`).
+- **Validation:** raises immediately on empty strings, missing keys (`"Ctrl"`, `"Ctrl+"`), empty tokens (`"+S"`, `"Ctrl++S"`), duplicate modifiers (`"Ctrl+Control+S"`), invalid modifiers or multiple keys (`"Foo+S"`, `"A+B"`, `"S+Ctrl"`), or unknown keys (`"None"`, `"Unknown"`, `"NotAKey"`).
 
 Returns a frozen `ParsedChord`:
 
@@ -122,7 +122,7 @@ A capture does not hide the key from routers, so a shortcut already bound to it 
 | --- | --- | --- |
 | `onCapture` | *(required)* | `(key: Enum.KeyCode \| Enum.UserInputType) -> ()` called once on capture (error-isolated). |
 | `onCancel` | `nil` | `() -> ()` called when cancelled via `cancelKey` or `:Cancel()` while capturing. |
-| `cancelKey` | `Enum.KeyCode.Escape` | Key that cancels capture. Set to `Enum.KeyCode.Unknown` to disable key cancellation. |
+| `cancelKey` | `Enum.KeyCode.Escape` | Key that cancels capture. Set to `Enum.KeyCode.None` to disable key cancellation. |
 | `allowMouse` | `false` | When `true`, also accepts `MouseButton1`, `MouseButton2`, and `MouseButton3`. |
 | `allowProcessed` | `false` | When `false`, ignores `gameProcessed == true` inputs (except `cancelKey`). |
 | `filter` | `nil` | `(key, input) -> boolean` predicate; returning `false` rejects the input and keeps capturing. |
