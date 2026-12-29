@@ -2,7 +2,7 @@
 
 All notable changes to Premere are documented here.
 
-## Unreleased
+## 0.1.2 - 29 December 2026
 
 ### Fixed
 - Roblox renamed `Enum.KeyCode.Unknown` to `None`, which Premere did not recognise. `Capture` could save an unidentified key as a binding, `parseChord("None")` was accepted, and setting `cancelKey` to the unknown key let an unidentified key cancel a capture or drag. Premere now finds the key by its value, so it works under either name.

@@ -155,7 +155,7 @@ export type Premere = {
 }
 
 local Premere = {}
-Premere.VERSION = "0.1.1"
+Premere.VERSION = "0.1.2"
 
 local MOD_CTRL = 1
 local MOD_SHIFT = 2
