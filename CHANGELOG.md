@@ -2,6 +2,11 @@
 
 All notable changes to Premere are documented here.
 
+## Unreleased
+
+### Changed
+- A key press that matches a binding is about 1.4 times as fast as in 0.1.3 native and 1.25 times interpreted, in Lune with a mock input. The fix there for twin modifier keys compared the pressed key with every modifier; now only held ones are compared.
+
 ## 0.1.3 - 29 December 2026
 
 ### Fixed

@@ -518,7 +518,8 @@ Premere.matchesChord = matchesChord
 -- ============================================================================
 
 local function isHeld(input: any, key: Enum.KeyCode?, pressed: Enum.KeyCode): boolean
-	return key ~= nil and key ~= pressed and input:IsKeyDown(key)
+	-- Comparing two keys is slow, so do it only for a key that is down.
+	return key ~= nil and input:IsKeyDown(key) and key ~= pressed
 end
 
 -- The modifiers held besides `pressed`. A modifier key is already down when its own press
