@@ -162,7 +162,7 @@ lune run tools/verify.luau   # checks everything, then writes both models to bui
 ```
 
 This produces:
-- `build/Premere.rbxm`: minified, with `--!native` and Luau types kept.
+- `build/Premere.rbxm`: minified, with `--!native` and the Luau types kept.
 - `build/Premere-source.rbxm`: readable source.
 
 Put it in `ReplicatedStorage` (or anywhere your client code requires it) under

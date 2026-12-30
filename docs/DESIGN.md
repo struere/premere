@@ -1,4 +1,4 @@
-# Premere Design & Performance
+# Premere design
 
 Premere is a single-file, zero-dependency Luau input module (`src/init.luau`)
 built for [Struere](https://github.com/struere) to pair cleanly with
