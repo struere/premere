@@ -2,6 +2,13 @@
 
 All notable changes to Premere are documented here.
 
+## Unreleased
+
+### Fixed
+- When an `enabled` predicate destroyed its own binding and one ahead of it, the key press skipped the next eligible binding.
+- Pressing one Shift, Ctrl, Alt or Meta key while its twin was held ignored the twin, so `"LeftShift"` fired in place of `"Shift+LeftShift"`.
+- `Bind` accepted an infinite `priority`, though its error asks for a finite number.
+
 ## 0.1.2 - 29 December 2026
 
 ### Fixed

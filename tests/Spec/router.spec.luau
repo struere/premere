@@ -486,4 +486,51 @@ do
 	router:Destroy()
 end
 
+-- A predicate that destroys its own binding and one ahead of it leaves the rest in line.
+do
+	local input = MockInput.new()
+	local router = Premere.newRouter({ Input = input })
+	local fired = 0
+	router:Bind("G", function()
+		fired += 1
+	end)
+	local first = router:Bind("G", function() end, { priority = 9 })
+	first:SetEnabled(false)
+	local second: any
+	second = router:Bind("G", function() end, {
+		priority = 5,
+		enabled = function()
+			first:Destroy()
+			second:Destroy()
+			return true
+		end,
+	})
+	assert(router:Dispatch(Enum.KeyCode.G) and fired == 1, "the next binding in line still fires")
+	router:Destroy()
+end
+
+-- The other key of a pair still counts as a modifier when one of them is pressed.
+do
+	local input = MockInput.new()
+	local router = Premere.newRouter({ Input = input })
+	local log = {}
+	for _, chord in { "LeftShift", "Shift+LeftShift" } do
+		router:Bind(chord, function()
+			table.insert(log, chord)
+		end)
+	end
+	input:SetKeyDown(Enum.KeyCode.LeftShift, true)
+	input:PressKey(Enum.KeyCode.LeftShift)
+	input:SetKeyDown(Enum.KeyCode.RightShift, true)
+	input:PressKey(Enum.KeyCode.LeftShift)
+	assert(table.concat(log, ",") == "LeftShift,Shift+LeftShift", table.concat(log, ","))
+	router:Destroy()
+end
+
+for _, priority in { math.huge, -math.huge, 0 / 0 } do
+	local router = Premere.newRouter({ Input = MockInput.new() })
+	assert(not pcall(router.Bind, router, "K", function() end, { priority = priority }), `priority {priority}`)
+	router:Destroy()
+end
+
 print("router spec passed")
