@@ -2,7 +2,7 @@
 
 All notable changes to Premere are documented here.
 
-## Unreleased
+## 0.1.3 - 29 December 2026
 
 ### Fixed
 - When an `enabled` predicate destroyed its own binding and one ahead of it, the key press skipped the next eligible binding.

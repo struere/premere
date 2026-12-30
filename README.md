@@ -9,7 +9,7 @@ Part of [Struere](https://github.com/struere), built to pair cleanly with
 [Nuntiare](https://github.com/struere/nuntiare), and
 [Indicare](https://github.com/struere/indicare). Zero dependencies.
 
-Release: [v0.1.2](https://github.com/struere/premere/releases/tag/v0.1.2) · [Documentation & live demo](https://struere.github.io/premere/)
+Release: [v0.1.3](https://github.com/struere/premere/releases/tag/v0.1.3) · [Documentation & live demo](https://struere.github.io/premere/)
 
 ## Quick start
 
